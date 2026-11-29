@@ -12,6 +12,11 @@
 }
 /* 强调楷体：霞鹜文楷（LXGW WenKai）的本站子集；SIL OFL 1.1，保留字体名不得用于修改版，故子集内部改名 */
 @font-face {
+  font-family: "Longyou Xing";   /* 志莽行书子集：只收四处手写句用到的字（tools/xing-chars.txt） */
+  src: url("../fonts/longyou-xing.woff2") format("woff2");
+  font-weight: 400; font-style: normal; font-display: swap;
+}
+@font-face {
   font-family: "Longyou Kai";
   src: url("../fonts/longyou-kai.woff2") format("woff2");
   font-weight: 400; font-style: normal; font-display: swap;
@@ -29,6 +34,7 @@
   --line:  color-mix(in srgb, var(--ink), var(--paper) 82%);
 
   --f-serif: "Longyou Serif", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif;
+  --f-xing:  "Longyou Xing", var(--f-kai);
   --f-kai:   "Longyou Kai", "LXGW WenKai", "Kaiti SC", "STKaiti", "KaiTi", "BiauKai", serif;
   --f-sans:  "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
 
@@ -276,7 +282,7 @@ html.intro-on body { overflow: hidden; }
 .hero-svg .sheet-edge { stroke: color-mix(in srgb, var(--wet), transparent 50%); stroke-width: 1; }
 .hero-diptych { display: none; }
 .hero-sub { position: relative; z-index: 2; align-self: end; max-width: 26em; font-size: var(--fs-body); margin: 0; grid-row: 4; }
-.hero-memo { position: absolute; z-index: 2; left: 0; right: 0; bottom: 14vh; text-align: center; font-family: var(--f-serif); font-size: clamp(1.4rem, 1rem + 1.6vw, 2.4rem); margin: 0; }
+.hero-memo { position: absolute; z-index: 2; left: 0; right: 0; bottom: 14vh; text-align: center; font-family: var(--f-xing); font-size: clamp(1.8rem, 1.2rem + 2vw, 3rem); margin: 0; }
 .hero-hint { position: absolute; right: var(--gutter); bottom: 6vh; font-size: .8rem; letter-spacing: .15em; color: var(--ink-2); writing-mode: vertical-rl; margin: 0; z-index: 2; }
 .hero-hint::after { content: ""; display: block; width: 1px; height: 44px; margin: .8em auto 0; background: var(--ink-2); animation: hint 2.4s var(--e-lao) infinite; transform-origin: top; }
 @keyframes hint { 0% { transform: scaleY(0); } 50% { transform: scaleY(1); transform-origin: top; } 51% { transform-origin: bottom; } 100% { transform: scaleY(0); transform-origin: bottom; } }
@@ -312,19 +318,87 @@ html.is-reduced .hero-hint { display: none; } /* 不会"散开"，提示语就�
 /* ---------- 1 · 先猜一猜 ---------- */
 .guess-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: clamp(10px, 1.6vw, 24px); margin: 2rem 0 1.5rem; }
 .gcard { aspect-ratio: 3 / 4; border: 0; padding: 0; background: none; cursor: pointer; text-align: left; }
-.gcard .face { border-radius: 14px; border: 1.5px solid var(--ink); padding: 1rem; display: flex; flex-direction: column; overflow: hidden; }
-.gcard .front { background: var(--sheet); }
-.gcard .back { background: var(--rice); gap: .6rem; }
+/* 卡面是一张撕边的皮纸（SVG 画在最底层），不再用方框 */
+.gcard .face { padding: 1.5rem 1.5rem 1.4rem; display: flex; flex-direction: column; isolation: isolate; }
+.gcard .back { gap: .6rem; }
+.gcard-paper { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; overflow: visible;
+  filter: drop-shadow(0 1px 1px rgba(28,27,25,.16)) drop-shadow(0 8px 16px rgba(28,27,25,.07)); }
+.gp-sheet { fill: var(--sheet); }
+.back .gp-sheet { fill: var(--rice); }
+.gp-fibers path { fill: none; stroke: var(--bark); stroke-opacity: .14; stroke-width: .9; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.gp-node path { fill: none; stroke: var(--bark); stroke-opacity: .32; stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+.gp-node path.hl { stroke: #fff; stroke-opacity: .7; stroke-width: 1; }
+.gp-hair path { fill: none; stroke: color-mix(in srgb, var(--bark) 45%, transparent); stroke-width: .8; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.gp-edge { fill: none; stroke: color-mix(in srgb, var(--bark) 35%, transparent); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.gp-edge { transition: stroke .5s var(--e-fu), stroke-width .5s var(--e-fu); }
+.gcard:hover .gp-edge, .gcard:focus-visible .gp-edge { stroke: color-mix(in srgb, var(--bark) 80%, transparent); }
+
+/* ---------- 悬停：拈起一张纸 ---------- */
+/* 光：柔光 + 光圈里亮起的纤维（暖金色），平时完全看不见 */
+.gp-sheen { mix-blend-mode: soft-light; opacity: 0; transition: opacity .7s var(--e-fu); pointer-events: none; }
+.gp-lit path { fill: none; stroke: #b07a3c; stroke-opacity: .55; stroke-width: 1; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.gp-lit { opacity: 0; transition: opacity .8s var(--e-fu); }
+.gcard:hover .gp-sheen, .gcard:focus-visible .gp-sheen { opacity: .9; }
+.gcard:hover .gp-lit,   .gcard:focus-visible .gp-lit   { opacity: 1; }
+/* 影：离地越高越虚、越淡，落在背光一侧（--sx/--sy/--sb 由脚本给） */
+.front .gcard-paper { transition: filter .6s var(--e-fu); }
+.gcard.is-lifted .front .gcard-paper, .gcard:focus-visible .front .gcard-paper {
+  filter: drop-shadow(0 1px 1px rgba(28,27,25,.10))
+          drop-shadow(var(--sx, 0px) var(--sy, 12px) var(--sb, 22px) rgba(60,40,22,.16))
+          drop-shadow(calc(var(--sx, 0px) * 2) calc(var(--sy, 12px) * 2.2) calc(var(--sb, 22px) * 2) rgba(60,40,22,.06));
+}
+/* 层：图标像"放在纸上的一件东西"，抬起时自带一点投影；字母与标题换成树皮色，标题下一笔细线由左写到右 */
+.gcard-icon { transition: filter .6s var(--e-fu); will-change: transform; }
+.gcard.is-lifted .gcard-icon { filter: drop-shadow(0 10px 8px rgba(60,40,22,.16)); }
+.gcard-key { transition: color .5s var(--e-fu), letter-spacing .7s var(--e-fu); }
+.gcard:hover .gcard-key, .gcard:focus-visible .gcard-key { color: var(--bark); letter-spacing: .28em; }
+.front .gcard-label { position: relative; align-self: flex-start; }
+.front .gcard-label::after { content: ""; position: absolute; left: 0; right: 0; bottom: -.18em; height: 1px; background: var(--bark);
+  transform: scaleX(0); transform-origin: left; transition: transform .8s var(--e-fu); }
+.gcard:hover .front .gcard-label::after, .gcard:focus-visible .front .gcard-label::after { transform: scaleX(1); }
+/* 同组：指着一张时，其它几张稍稍退后 */
+/* 只调正面那一层（不碰 .gcard 的 opacity：入场动画在用；也不碰 .flip-inner：会压平 3D 翻面） */
+.gcard .front { transition: opacity .6s var(--e-fu); }
+@media (hover: hover) {
+  .guess-cards:has(.gcard:not(.is-done):hover) .gcard:not(:hover) .front { opacity: .6; }
+}
+/* 按下：纸被压回桌面 */
+.gcard:not(.is-done):active .front .gcard-paper { filter: drop-shadow(0 1px 1px rgba(28,27,25,.16)) drop-shadow(0 3px 6px rgba(60,40,22,.1)); transition-duration: .12s; }
+/* ---------- 悬停：染色（colour fill） ----------
+   每种原料一种植物染的颜色：树皮褐、竹青、麻的赭黄、棉布的靛蓝。
+   用 multiply 叠在纸上，纸面斑驳透出来；边缘有一圈更深的"水线"（颜料洇开时在边上积住）。 */
+.gp-q-bark   { --dye: #6B4A30; --dye-tide: #3E2A1A; }
+.gp-q-bamboo { --dye: #55653E; --dye-tide: #2F3A22; }
+.gp-q-hemp   { --dye: #8E6B38; --dye-tide: #574020; }
+.gp-q-cotton { --dye: #3F5270; --dye-tide: #22304A; }
+.gp-dye { mix-blend-mode: multiply; }
+.gp-dye-c { fill: var(--dye); fill-opacity: .92; }
+.gp-dye-tide { fill: none; stroke: var(--dye-tide); stroke-width: 8; stroke-opacity: .55; }
+.gp-blot { opacity: 0; transition: opacity .9s var(--e-fu); pointer-events: none; }
+.gcard.is-lifted .gp-blot { opacity: .22; transition-duration: 1.4s; }
+/* 染过的纸：没吃进颜色的纤维反而显得更白 */
+.front .gp-fibers path { transition: stroke .6s var(--e-fu), stroke-opacity .6s var(--e-fu); }
+.gcard.is-lifted .front .gp-fibers path { stroke: var(--sheet); stroke-opacity: .28; }
+/* 字：颜色洇到一半时翻成纸白 */
+.front .gcard-label, .gcard-key { transition: color .45s var(--e-fu) .38s, letter-spacing .7s var(--e-fu); }
+.gcard.is-lifted .front .gcard-label, .gcard.is-lifted .gcard-key { color: var(--sheet); transition: color .5s var(--e-fu) .18s, letter-spacing .7s var(--e-fu); }
+.front .gcard-label::after { transition: transform .8s var(--e-fu), background-color .5s var(--e-fu); }
+.gcard.is-lifted .front .gcard-label::after { background: var(--sheet); }
+.gcard.is-lifted .gp-edge { stroke: var(--dye-tide); }
+
+/* 选完以后不再有悬停效果 */
+.gcard.is-done .gp-sheen, .gcard.is-done .gp-lit { opacity: 0 !important; }
+.gcard.is-done .gcard-key { color: var(--ink-2); letter-spacing: .1em; }
+.gcard.is-done .gp-dye { display: none; }
+.gcard:focus-visible { outline: none; }
+.gcard:focus-visible .front .gp-edge { stroke-width: 2; }
 .gcard-key { font-size: .8rem; letter-spacing: .1em; color: var(--ink-2); }
 .gcard-icon { display: block; width: 70%; height: auto; margin: auto; -webkit-user-drag: none; user-select: none; }
 .gcard-label { font-family: var(--f-serif); font-size: clamp(1.3rem, 1rem + 1vw, 2rem); }
 .gcard-label.sm { font-size: 1.2rem; }
 .gcard-back { font-size: .9rem; line-height: 1.65; }
-.gcard-wet { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .6s var(--e-fu);
-  background: radial-gradient(circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--wet) 45%, transparent) 0, transparent 55%); }
-.gcard:hover .gcard-wet, .gcard:focus-visible .gcard-wet { opacity: 1; }
 .gcard .mark { right: 10px; bottom: 10px; }
-.gcard[aria-checked="true"] .back { border-width: 2.5px; }
+.gcard[aria-checked="true"] .back .gp-edge { stroke: var(--bark); stroke-width: 2.2; }
 .gcard.is-done { cursor: default; }
 .guess-feedback { font-family: var(--f-serif); font-size: 1.25rem; min-height: 1.6em; }
 .fold summary { cursor: pointer; font-size: .9rem; color: var(--ink-2); }
@@ -431,6 +505,10 @@ html.is-reduced .nodes-line, html.is-reduced .fold-btn { display: none; }
 .lao-alt label { display: inline-flex; gap: .3em; align-items: center; cursor: pointer; }
 .lao-stage { position: relative; }
 .lao-canvas { position: relative; }
+/* 流体 canvas 垫在纸浆槽 SVG 底下：槽的浅灰水色盖在纤维上面，纤维像沉在水里 */
+.lao-fluid { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+.lao-canvas .lao-svg { position: relative; z-index: 1; }
+.lao-label { z-index: 2; }
 .lao-svg { width: 100%; height: auto; overflow: visible; color: var(--ink); user-select: none; -webkit-user-select: none; }
 .lao-svg .vat-water { fill: none; stroke: var(--wet); stroke-width: 2.5; }
 .lao-svg .lao-track { fill: none; stroke: var(--wet); stroke-width: 1.5; stroke-dasharray: 2 8; stroke-linecap: round; opacity: .7; }
@@ -453,7 +531,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 .lao-result { grid-column: 2; display: grid; grid-template-columns: 220px 1fr; gap: 1.2rem; align-items: center; perspective: 900px; }
 .lao-sheet { width: 100%; height: auto; overflow: visible; border-radius: 4px; }
 .lao-sheet .empty { fill: none; stroke: var(--wet); stroke-dasharray: 4 6; }
-.lao-verdict { font-family: var(--f-serif); font-size: 1.3rem; margin: 0 0 .6rem; }
+.lao-verdict { font-family: var(--f-xing); font-size: 1.7rem; line-height: 1.4; margin: 0 0 .6rem; }
 .lao-end { margin-top: 1rem; font-family: var(--f-serif); font-size: 1.1rem; }
 @media (max-width: 991px) {
   .lao-grid { grid-template-columns: 1fr; }
@@ -490,27 +568,46 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 @media (max-width: 767px) { .cmp-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cmp-list.dials { grid-template-columns: repeat(3, minmax(0, 1fr)); } .cmp-list svg { width: 56px; } .cmp-list img { width: 76px; } }
 
 /* ---------- 6 · 不是宣纸 ---------- */
-.sort-pool { display: flex; flex-wrap: wrap; gap: .6rem; min-height: 3.2rem; margin: 1.6rem 0; padding: .8rem; border: 1px dashed var(--line); border-radius: 14px; }
-.chip-btn { border: 1.5px solid var(--ink); border-radius: 99px; background: var(--sheet); padding: .4em 1em; font-size: .95rem; cursor: grab; touch-action: none; position: relative; z-index: 1; transition: background .3s, color .3s, box-shadow .3s; }
-.chip-btn.is-place { border-style: dashed; }
-.chip-btn[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
-.chip-btn.is-dragging { z-index: 60; box-shadow: 0 12px 30px -12px rgba(28,27,25,.5); cursor: grabbing; }
-.chip-btn.is-right { border-color: var(--bark); background: color-mix(in srgb, var(--bark) 18%, var(--sheet)); box-shadow: 0 0 0 4px color-mix(in srgb, var(--bark) 25%, transparent); }
+/* 标签池 + 标签：不要边框、不要纹理，只用颜色。原料 = 暖色，产地 = 冷色；选中后变成深色 */
+.sort-pool { display: flex; flex-wrap: wrap; gap: .6rem; min-height: 3.2rem; margin: 1.6rem 0; padding: .9rem; border-radius: 18px;
+  background: color-mix(in srgb, var(--rice) 55%, transparent); }
+.chip-btn { --chip: #E9DAC4; --chip-hi: #DDC6A6; --chip-deep: var(--bark);
+  border: 0; border-radius: 99px; background: var(--chip); color: var(--ink); padding: .5em 1.1em; font-size: .95rem; cursor: grab; touch-action: none;
+  position: relative; z-index: 1; transition: background-color .35s var(--e-fu), color .35s var(--e-fu), box-shadow .35s var(--e-fu); }
+.chip-btn.is-place { --chip: #DCE2EA; --chip-hi: #C7D1DE; --chip-deep: #3F5270; }
+.chip-btn:hover { background: var(--chip-hi); }
+.chip-btn:focus-visible { outline: 2px solid var(--chip-deep); outline-offset: 3px; }
+.chip-btn[aria-pressed="true"] { background: var(--chip-deep); color: var(--sheet); }
+.chip-btn.is-dragging { z-index: 60; box-shadow: 0 14px 28px -12px rgba(28,27,25,.45); cursor: grabbing; }
+.chip-btn.is-right { background: var(--chip-deep); color: var(--sheet); }
 .sort-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(12px, 2vw, 28px); }
 .scard { display: flex; flex-direction: column; gap: .6rem; }
 /* 正反两面叠在同一个网格格子里：卡片高度跟着内容走，窗口再矮也不会把槽位挤出卡外 */
 .scard .flip-inner { height: auto; display: grid; }
-.scard .face { position: relative; inset: auto; grid-area: 1 / 1; border-radius: 16px; border: 1.5px solid var(--ink); padding: 1rem; display: flex; flex-direction: column; gap: .6rem; }
-.scard .front { background: var(--sheet); }
-.scard .back { background: var(--rice); }
+/* 纸卡：卡面是一张纸（SVG 画在最底层），没有方框 */
+.scard .face { position: relative; inset: auto; grid-area: 1 / 1; padding: 1.4rem 1.5rem 1.5rem; display: flex; flex-direction: column; gap: .6rem; isolation: isolate; }
+.sp-lyp .gp-sheet { fill: #FBF9F4; }
+.sp-xz  .gp-sheet { fill: #FDFCF9; }
+.sp-zz  .gp-sheet { fill: #F1E5C6; }
+.sp-zz .gp-fibers path { stroke: #8C6B2E; stroke-opacity: .22; stroke-width: 1.1; }
+.sp-xz .gp-fibers path { stroke-opacity: .1; }
+.sp-speck ellipse { fill: #7A5A26; fill-opacity: .38; }
+.scard .flip-inner { transition: translate .5s var(--e-fu); }
+.scard:not(.is-flipped) .front:hover .gp-edge { stroke: color-mix(in srgb, var(--bark) 70%, transparent); }
 .scard-target { background: none; border: 0; padding: 0; text-align: left; font-family: var(--f-serif); font-size: clamp(1.4rem, 1rem + 1.2vw, 2rem); cursor: pointer; }
 .scard.is-target .front { cursor: pointer; }
-.scard.is-target .front { border-color: var(--bark); box-shadow: 0 0 0 4px color-mix(in srgb, var(--bark) 20%, transparent); }
+/* 可以放标签的那张：纸被拈起来一点，边口变深 */
+.scard.is-target .flip-inner { translate: 0 -6px; }
+.scard.is-target .front .gcard-paper { filter: drop-shadow(0 1px 1px rgba(28,27,25,.12)) drop-shadow(0 16px 22px rgba(60,40,22,.18)); }
+.scard.is-target .front .gp-edge { stroke: var(--bark); stroke-width: 2; }
+.scard .front .gcard-paper { transition: filter .5s var(--e-fu); }
 .scard-motif { display: block; width: 100%; height: auto; max-height: min(30vh, 240px); object-fit: contain; -webkit-user-drag: none; user-select: none; }
-.scard .face { background-image: url("../img/card-tex.png"); background-size: 320px 320px; }
 .scard-slots { display: grid; gap: .5rem; margin-top: auto; }
-.slot { min-height: 2.8rem; border: 1px dashed var(--wet); border-radius: 12px; display: flex; align-items: center; gap: .5rem; padding: .3rem .5rem; flex-wrap: wrap; }
-.slot-label { font-size: .75rem; color: var(--ink-2); }
+/* 槽位：同样不用边框，用与标签同色系的浅色"凹槽" */
+.slot[data-slot="mat"] { --slot: #E9DAC4; --slot-ink: var(--bark); }
+.slot[data-slot="place"] { --slot: #DCE2EA; --slot-ink: #3F5270; }
+.slot { min-height: 2.8rem; border: 0; background: color-mix(in srgb, var(--slot) 45%, transparent); box-shadow: inset 0 1px 3px rgba(28,27,25,.08); border-radius: 12px; display: flex; align-items: center; gap: .5rem; padding: .3rem .5rem; flex-wrap: wrap; }
+.slot-label { font-size: .75rem; color: var(--slot-ink); }
 .slot .chip-btn { font-size: .85rem; padding: .3em .8em; }
 .scard-name { font-family: var(--f-serif); font-size: 1.6rem; margin: 0; }
 .scard dl { margin: 0; display: grid; gap: .8rem; }
@@ -528,8 +625,28 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 .quote-text { font-size: clamp(3rem, 2rem + 6vw, 8rem); line-height: 1.2; margin: 0; }
 .quote figcaption { color: var(--ink-2); font-size: .95rem; }
 .uses { display: flex; gap: 12px; height: clamp(360px, 58vh, 520px); margin: 3rem 0 1rem; }
-.use { position: relative; flex: 1 1 0; min-width: 0; border-radius: 16px; border: 1.5px solid var(--ink); background: var(--sheet); overflow: hidden; transition: flex-grow 1.2s var(--e-fu), background .6s; display: flex; flex-direction: column; }
-.use.is-active { flex-grow: 2.67; background: var(--paper); }
+/* 用途卡：不要边框和纹理，每种用途一种颜色——
+   书画 = 墨，书籍装帧 = 靛蓝，包装 = 树皮褐，古籍修复 = 朱。平时是浅浅的底色；展开时颜色从指针进来处铺满整张卡 */
+.use { --u: #34302B; --u-acc: #D6B48C;
+  position: relative; flex: 1 1 0; min-width: 0; border-radius: 16px; border: 0; overflow: hidden; isolation: isolate;
+  background: color-mix(in srgb, var(--u) 9%, var(--sheet)); transition: flex-grow 1.2s var(--e-fu), color .5s var(--e-fu) .15s; display: flex; flex-direction: column; }
+.use:nth-child(2) { --u: #3F5270; --u-acc: #E2C79E; }
+.use:nth-child(3) { --u: #7A5638; --u-acc: #EED6B2; }
+.use:nth-child(4) { --u: #8A3F2F; --u-acc: #F1CDB2; }
+.use::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--u);
+  clip-path: circle(0% at var(--fx, 50%) var(--fy, 100%)); transition: clip-path .9s var(--e-lao); }
+.use.is-active::before { clip-path: circle(150% at var(--fx, 50%) var(--fy, 100%)); transition-duration: 1.1s; }
+.use.is-active { flex-grow: 2.67; color: var(--sheet); }
+.use:not(.is-active):hover { background: color-mix(in srgb, var(--u) 15%, var(--sheet)); }
+.use .use-title { color: var(--u); transition: color .5s var(--e-fu) .1s; }
+.use.is-active .use-title { color: var(--sheet); }
+.use.is-active .use-no { color: color-mix(in srgb, var(--sheet) 75%, transparent); }
+.use.is-active .use-icon { color: var(--sheet); }
+.use.is-active .c-bark { stroke: var(--u-acc); }
+.use.is-active .ln.f-bark { fill: var(--u-acc); }
+.use.is-active .f-ink { fill: var(--sheet); }   /* 书画：笔头在墨色底上改成纸白 */
+.use.is-active .small { color: color-mix(in srgb, var(--sheet) 80%, transparent); }
+.use-btn:focus-visible { outline: 2px solid currentColor; outline-offset: -6px; border-radius: 12px; }
 .use-btn { display: flex; flex-direction: column; align-items: flex-start; gap: .2rem; background: none; border: 0; padding: 1.2rem; text-align: left; cursor: pointer; }
 .use-no { font-size: .8rem; color: var(--ink-2); }
 .use-title { font-family: var(--f-serif); font-size: clamp(1.3rem, 1rem + 1.2vw, 2.2rem); white-space: nowrap; }
@@ -588,7 +705,9 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 .mills.is-gone .mill.is-last { color: var(--bark-lt); }
 .mills .mill:nth-child(1) { transition-delay: 0s; } .mills .mill:nth-child(2) { transition-delay: .1s; } .mills .mill:nth-child(3) { transition-delay: .2s; }
 .mills .mill:nth-child(5) { transition-delay: .3s; } .mills .mill:nth-child(6) { transition-delay: .4s; } .mills .mill:nth-child(7) { transition-delay: .5s; }
-.why-manifesto { font-family: var(--f-serif); font-size: clamp(1.6rem, 1rem + 2.4vw, 3.2rem); line-height: 1.55; margin-top: 4rem; }
+.why-manifesto { font-family: var(--f-xing); font-size: clamp(1.9rem, 1.2rem + 2.8vw, 3.8rem); line-height: 1.5; margin-top: 4rem; }
+/* 手写句里的强调字：保持同一手笔，只换成树皮色 */
+.hero-memo .kai, .why-manifesto .kai { font-family: inherit; }
 @media (max-width: 767px) { .why-cols { grid-template-columns: 1fr; } }
 
 /* ---------- 10 · 小测 ---------- */

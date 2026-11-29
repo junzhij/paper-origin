@@ -69,15 +69,110 @@
   }
 
   /* ======================= 1 · 先猜一猜 ======================= */
+  /* 卡面 = 一张"龙游皮纸"，外形随原料变：
+     树皮 → 撕下的皮条（粗毛边、两头带纤维须）；竹子 → 一截竹筒（竹节鼓起、斜口）；
+     麻 → 一束麻（上下两端梳开的须）；棉花 → 一朵云状棉团（圆鼓的瓣）。
+     纸面都是同一种纸：稀疏长纤维 + 若有若无的斑驳；正反面 seed 不同，形状也略不同。 */
+  var f1 = function (v) { return Math.round(v * 10) / 10; };
+  var SHAPES = {
+    'q-bark': function (r, seed) {
+      var d = GEN.deckle(10, 12, 280, 376, { amp: 7, step: 9, seed: seed }), hair = '';
+      for (var k = 0; k < 14; k++) {                       /* 两头撕口处露出的纤维须 */
+        var top = k % 2, x = 24 + r() * 252, y = top ? 14 : 386;
+        hair += '<path d="' + GEN.fiber(r, x, y, 10 + r() * 16, (top ? -1 : 1) * (Math.PI / 2 + (r() - .5) * .9), .6) + '"/>';
+      }
+      return { d: d, extra: '<g class="gp-hair">' + hair + '</g>', grain: 0.6 };
+    },
+    'q-bamboo': function (r) {
+      var L = 22, R = 278, T = 26, B = 378, nodes = [128 + r() * 16, 258 + r() * 16];
+      var side = function (x, dir, fromY, toY) {           /* 竹筒侧边：竹节处向外鼓，节下略收 */
+        var pts = '', st = fromY < toY ? 6 : -6;
+        for (var y = fromY; st > 0 ? y <= toY : y >= toY; y += st) {
+          var b = 0;
+          nodes.forEach(function (n) { var t = (y - n) / 9; b += 5 * Math.exp(-t * t) - 1.6 * Math.exp(-Math.pow((y - n - 16) / 10, 2)); });
+          pts += ' L' + f1(x + dir * b) + ' ' + f1(y);
+        }
+        return pts;
+      };
+      var d = 'M' + L + ' ' + (T + 8) + ' Q150 ' + (T - 14) + ' ' + R + ' ' + (T - 4) +      /* 斜切的上口 */
+        side(R, 1, T, B) + ' Q150 ' + (B + 12) + ' ' + L + ' ' + (B + 2) + side(L, -1, B, T) + 'Z';
+      var ring = nodes.map(function (n) {
+        return '<path d="M' + (L - 4) + ' ' + f1(n) + ' Q150 ' + f1(n + 7) + ' ' + (R + 4) + ' ' + f1(n) + '"/>' +
+               '<path class="hl" d="M' + (L + 6) + ' ' + f1(n + 5) + ' Q150 ' + f1(n + 12) + ' ' + (R - 6) + ' ' + f1(n + 5) + '"/>';
+      }).join('');
+      return { d: d, extra: '<g class="gp-node">' + ring + '</g>', grain: Math.PI / 2 };
+    },
+    'q-hemp': function (r) {
+      var L = 18, R = 282, d = 'M' + L + ' 30', x, k;
+      for (x = L; x < R; x += 7 + r() * 4) {              /* 上端：梳开的麻须（细长尖） */
+        d += ' L' + f1(x + 2) + ' ' + f1(4 + r() * 16) + ' L' + f1(Math.min(x + 6, R)) + ' ' + f1(24 + r() * 8);
+      }
+      for (k = 30; k <= 370; k += 10) d += ' L' + f1(R + Math.sin(k / 37) * 4) + ' ' + k;
+      for (x = R; x > L; x -= 7 + r() * 4) {              /* 下端 */
+        d += ' L' + f1(x - 2) + ' ' + f1(396 - r() * 16) + ' L' + f1(Math.max(x - 6, L)) + ' ' + f1(368 + r() * 8);
+      }
+      for (k = 370; k >= 30; k -= 10) d += ' L' + f1(L + Math.sin(k / 41 + 2) * 4) + ' ' + k;
+      return { d: d + 'Z', extra: '', grain: Math.PI / 2 + 0.08 };
+    },
+    'q-cotton': function (r) {
+      var L = 30, T = 30, R = 270, B = 370, pts = [], i, d;
+      var edge = function (x0, y0, x1, y1) {              /* 沿矩形一边取若干点 */
+        var len = Math.hypot(x1 - x0, y1 - y0), n = Math.max(2, Math.round(len / 52));
+        for (var k = 0; k < n; k++) { var t = (k + (k ? (r() - .5) * .3 : 0)) / n; pts.push([x0 + (x1 - x0) * t, y0 + (y1 - y0) * t]); }
+      };
+      edge(L, T, R, T); edge(R, T, R, B); edge(R, B, L, B); edge(L, B, L, T);
+      d = 'M' + f1(pts[0][0]) + ' ' + f1(pts[0][1]);
+      for (i = 1; i <= pts.length; i++) {                 /* 每两点之间一个向外鼓的圆瓣 */
+        var p = pts[i % pts.length], q = pts[i - 1], half = Math.hypot(p[0] - q[0], p[1] - q[1]) / 2;
+        var rad = half * (1.02 + r() * 0.25);
+        d += ' A' + f1(rad) + ' ' + f1(rad) + ' 0 0 1 ' + f1(p[0]) + ' ' + f1(p[1]);
+      }
+      return { d: d + 'Z', extra: '', grain: null };
+    }
+  };
+
+  function paperCard(seed, kind, lit) {
+    var r = GEN.rng(seed), id = 'gp' + seed, fib = '', sh = (SHAPES[kind] || SHAPES['q-bark'])(r, seed);
+    for (var k = 0; k < 30; k++) {                         /* 纤维方向：竹、麻顺着纵向；棉花随意 */
+      var ang = sh.grain === null ? r() * Math.PI : sh.grain + (r() - 0.5) * (sh.grain === 0.6 ? 1.4 : 0.35);
+      fib += '<path d="' + GEN.fiber(r, 10 + r() * 280, 10 + r() * 380, 50 + r() * 150, ang, 0.35) + '"/>';
+    }
+    var sheet = sh.d;
+    return '<svg class="gcard-paper gp-' + kind + '" viewBox="0 0 300 400" preserveAspectRatio="none" aria-hidden="true">' +
+      '<defs><clipPath id="' + id + '"><path d="' + sheet + '"/></clipPath>' +
+      /* 悬停时的"侧光"：一束跟着指针走的柔光（cx/cy 由 initGuess 改），同一束光也做遮罩，
+         只让光圈里的纤维显出来——像把纸斜对着窗，纤维一根根亮起来 */
+      (lit ? '<radialGradient id="' + id + 'g" class="gp-light" gradientUnits="userSpaceOnUse" cx="150" cy="110" r="190">' +
+        '<stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset=".45" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>' +
+        '<mask id="' + id + 'm" maskUnits="userSpaceOnUse" x="0" y="0" width="300" height="400"><rect width="300" height="400" fill="url(#' + id + 'g)"/></mask>' +
+        /* 染色的边：用噪声把圆边推得参差，像颜料顺着纤维洇开 */
+        '<filter id="' + id + 'd" filterUnits="userSpaceOnUse" x="-60" y="-60" width="420" height="520">' +
+        '<feTurbulence type="fractalNoise" baseFrequency=".024 .03" numOctaves="3" seed="' + (seed + 7) + '" result="t"/>' +
+        '<feDisplacementMap in="SourceGraphic" in2="t" scale="38" xChannelSelector="R" yChannelSelector="G"/></filter>' +
+        /* 吃色不匀：纸上浅一块深一块（只在染过的地方看得出来） */
+        '<filter id="' + id + 'w" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".018 .026" numOctaves="4" seed="' + (seed + 3) + '"/>' +
+        '<feColorMatrix values="0 0 0 0 1  0 0 0 0 .98  0 0 0 0 .94  1.6 0 0 0 -.72"/></filter>' : '') +
+      '<filter id="' + id + 'n" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".05 .08" numOctaves="3" seed="' + seed + '"/>' +
+      '<feColorMatrix values="0 0 0 0 .48  0 0 0 0 .34  0 0 0 0 .22  0 0 0 .9 -.32"/></filter></defs>' +
+      '<path class="gp-sheet" d="' + sheet + '"/>' +
+      '<g clip-path="url(#' + id + ')"><rect width="300" height="400" filter="url(#' + id + 'n)" opacity=".32"/>' +
+      (lit ? '<g class="gp-dye" filter="url(#' + id + 'd)"><circle class="gp-dye-c" cx="150" cy="200" r="0"/><circle class="gp-dye-tide" cx="150" cy="200" r="0"/></g>' +
+        '<rect class="gp-blot" width="300" height="400" filter="url(#' + id + 'w)"/>' : '') +
+      '<g class="gp-fibers">' + fib + '</g>' +
+      (sh.extra.indexOf('gp-node') > -1 ? sh.extra : '') +
+      (lit ? '<g class="gp-lit" mask="url(#' + id + 'm)">' + fib + '</g><rect class="gp-sheen" width="300" height="400" fill="url(#' + id + 'g)"/>' : '') + '</g>' +
+      '<path class="gp-edge" d="' + sheet + '"/>' + (sh.extra.indexOf('gp-hair') > -1 ? sh.extra : '') + '</svg>';
+  }
+
   function initGuess() {
     var g = SITE.guess, sec = $('#s1'), wrap = $('.guess-cards', sec), fb = $('.guess-feedback', sec), more = $('.guess-more', sec);
     wrap.innerHTML = g.options.map(function (o, i) {
       return '<button type="button" class="gcard flip" role="radio" aria-checked="false" tabindex="' + (i ? -1 : 0) + '" data-key="' + o.key + '">' +
         '<span class="flip-inner">' +
-          '<span class="face front"><span class="gcard-key" aria-hidden="true">' + o.key + '</span>' +
+          '<span class="face front">' + paperCard(31 + i * 2, o.icon, true) + '<span class="gcard-key" aria-hidden="true">' + o.key + '</span>' +
             '<img class="gcard-icon" src="assets/img/' + o.icon + '.webp" alt="" draggable="false">' +
-            '<span class="gcard-label">' + o.label + '</span><span class="gcard-wet" aria-hidden="true"></span></span>' +
-          '<span class="face back" aria-hidden="true"><span class="gcard-label sm">' + o.label + '</span>' +
+            '<span class="gcard-label">' + o.label + '</span></span>' +
+          '<span class="face back" aria-hidden="true">' + paperCard(32 + i * 2, o.icon) + '<span class="gcard-label sm">' + o.label + '</span>' +
             '<span class="gcard-back">' + o.back + '</span>' + (o.src ? '<cite class="src">' + o.src + '</cite>' : '') +
             '<svg class="mark" viewBox="0 0 60 48"><path/></svg></span>' +
         '</span></button>';
@@ -92,7 +187,8 @@
       if (!LY.session.get('ly-first-guess')) LY.session.set('ly-first-guess', key);
       cards.forEach(function (c) {
         c.setAttribute('aria-checked', String(c === chosen)); c.setAttribute('aria-disabled', 'true'); c.classList.add('is-done');
-        gsap.to(c, { rotationX: 0, rotationY: 0, duration: 0.3 });
+        gsap.to(c, { rotationX: 0, rotationY: 0, y: 0, duration: 0.3 });
+        gsap.to($$('.gcard-icon, .front .gcard-label, .gcard-key', c), { x: 0, y: 0, scale: 1, duration: 0.3 });
       });
       [chosen].concat(cards.filter(function (c) { return c !== chosen; })).forEach(function (c, k) {
         gsap.to($('.flip-inner', c), { rotationY: 180, duration: LY.reduced ? 0 : 1.2, ease: 'lao', delay: LY.reduced ? 0 : k * 0.16 });
@@ -115,12 +211,51 @@
         if (j > -1) { e.preventDefault(); c.tabIndex = -1; cards[j].tabIndex = 0; cards[j].focus(); }
       });
       if (tilt) {
+        /* 悬停：一张纸被轻轻拈起来——
+           ① 纸面随指针微倾；② 光从指针处斜照，纤维在光圈里亮起；③ 投影落在背光一侧、离地越高越虚；
+           ④ 图标、文字、字母分三层视差，图标离纸最"高"。所有量都由同一个缓动对象插值，步调一致。 */
+        var grad = $('.front .gp-light', c), icon = $('.gcard-icon', c), label = $('.front .gcard-label', c), keyEl = $('.gcard-key', c);
+        var st = { px: 0.5, py: 0.3, h: 0 }, apply = function () {
+          var dx = st.px - 0.5, dy = st.py - 0.5;
+          grad.setAttribute('cx', (st.px * 300).toFixed(1)); grad.setAttribute('cy', (st.py * 400).toFixed(1));
+          c.style.setProperty('--sx', (-dx * 16 * st.h).toFixed(2) + 'px');
+          c.style.setProperty('--sy', (4 + (10 - dy * 10) * st.h).toFixed(2) + 'px');
+          c.style.setProperty('--sb', (6 + 18 * st.h).toFixed(2) + 'px');
+          if (done) return;
+          gsap.set(c, { rotationY: dx * 8 * st.h, rotationX: -dy * 8 * st.h, y: -7 * st.h, transformPerspective: 900 });
+          gsap.set(icon, { x: dx * 14 * st.h, y: dy * 10 * st.h - 4 * st.h, scale: 1 + 0.035 * st.h });
+          gsap.set(label, { x: dx * 5 * st.h, y: dy * 3 * st.h });
+          gsap.set(keyEl, { x: dx * 3 * st.h, y: dy * 2 * st.h });
+        };
+        var to = function (v, d, e) { gsap.to(st, Object.assign({ duration: d, ease: e, overwrite: true, onUpdate: apply }, v)); };
+
+        /* 染色：从指针进入的那一点洇开，铺满整张纸；离开时朝指针离开的方向退回去 */
+        var dyeEls = $$('.gp-dye circle', c), dye = { x: 150, y: 200, r: 0 };
+        var paintDye = function () { dyeEls.forEach(function (el) { el.setAttribute('cx', dye.x.toFixed(1)); el.setAttribute('cy', dye.y.toFixed(1)); el.setAttribute('r', Math.max(0, dye.r).toFixed(1)); }); };
+        var local = function (e) { var r = c.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * 300, y: (e.clientY - r.top) / r.height * 400 }; };
+        var dyeIn = function (p) {
+          if (done) return;
+          if (dye.r < 4) { dye.x = p.x; dye.y = p.y; }
+          var far = Math.max(Math.hypot(p.x, p.y), Math.hypot(300 - p.x, p.y), Math.hypot(p.x, 400 - p.y), Math.hypot(300 - p.x, 400 - p.y));
+          gsap.to(dye, { r: far + 60, duration: 1.6, ease: 'power2.out', overwrite: true, onUpdate: paintDye });
+        };
+        var farFrom = function (x, y) { return Math.max(Math.hypot(x, y), Math.hypot(300 - x, y), Math.hypot(x, 400 - y), Math.hypot(300 - x, 400 - y)); };
+        var dyeOut = function (p, d) {
+          dye.r = Math.min(dye.r, farFrom(dye.x, dye.y) + 30);   /* 先去掉盖在纸外的那一圈，退色立刻可见 */
+          gsap.to(dye, { x: p.x, y: p.y, r: 0, duration: d || 1, ease: 'power2.out', overwrite: true, onUpdate: paintDye });
+        };
+        c.addEventListener('pointerenter', function (e) { if (done) return; c.classList.add('is-lifted'); dyeIn(local(e)); });
+        c.addEventListener('pointerleave', function (e) { dyeOut(local(e)); });
+        c.addEventListener('focus', function () { if (!done && c.matches(':focus-visible')) { c.classList.add('is-lifted'); dyeIn({ x: 150, y: 330 }); } });
+        c.addEventListener('blur', function () { if (!c.matches(':hover')) { c.classList.remove('is-lifted'); dyeOut({ x: 150, y: 400 }); } });
         c.addEventListener('pointermove', function (e) {
-          var r = c.getBoundingClientRect(), px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height;
-          c.style.setProperty('--mx', (px * 100) + '%'); c.style.setProperty('--my', (py * 100) + '%');
-          if (!done) gsap.to(c, { rotationY: (px - 0.5) * 7, rotationX: -(py - 0.5) * 7, transformPerspective: 800, duration: 0.4, ease: 'fu' });
+          var r = c.getBoundingClientRect();
+          to({ px: (e.clientX - r.left) / r.width, py: (e.clientY - r.top) / r.height, h: done ? 0 : 1 }, 0.55, 'power3.out');
         });
-        c.addEventListener('pointerleave', function () { gsap.to(c, { rotationX: 0, rotationY: 0, duration: 0.6, ease: 'fu' }); });
+        c.addEventListener('pointerleave', function () { c.classList.remove('is-lifted'); to({ px: 0.5, py: 0.3, h: 0 }, 1.1, 'elastic.out(1, 0.75)'); });
+        c.addEventListener('click', function () {   /* 翻面前把纸"放下"，图层归位，颜色退去 */
+          c.classList.remove('is-lifted'); to({ h: 0 }, 0.35, 'power2.out'); dyeOut({ x: dye.x, y: dye.y }, 0.5);
+        });
       }
     });
 
@@ -292,6 +427,217 @@
   }
 
   /* ======================= 4 · 最难的一捞 ======================= */
+  /* ======================= 4 · 捞纸：纸浆槽里的"水" =======================
+     槽里是一层很稀的纸浆：水 + 悬浮的纤维。画在纸浆槽 SVG 底下的一块 canvas 上。
+     · 水流：48×18 的粗网格速度场，每帧 平流 → 涡量增强 → 压力投影（不可压缩）→ 衰减，
+       所以水被搅动后会打旋、慢慢平息，而不是被"推平"；
+     · 纤维：约 240 根，分远 / 中 / 近三层（近的粗、深、跟水跑得多），随水漂，并慢慢顺着水流方向转过去；
+     · 指针在槽里划过 = 用手搅水；划过水面 = 水面起伏；
+       纸帘在水里走 = 帘床推水；向上提时，帘上方的纤维落到帘上——提得越急，水越快冲走，落上去的越少。
+     只在细指针（鼠标 / 触控板）且未减弱动效时启用；离开视口就停。 */
+  function makePulpFluid(svg, box, surf) {
+    var X0 = 70, X1 = 830, Y0 = 205, Y1 = 490, GX = 48, GY = 18;
+    var CW = (X1 - X0) / GX, CH = (Y1 - Y0) / GY, NC = GX * GY, EPS = 0.14, DECAY = 0.988;
+    var u = new Float32Array(NC), v = new Float32Array(NC), u2 = new Float32Array(NC), v2 = new Float32Array(NC);
+    var dv = new Float32Array(NC), pr = new Float32Array(NC), pq = new Float32Array(NC), wc = new Float32Array(NC);
+    var I = function (i, j) { return j * GX + i; };
+    var at = function (f, i, j) { return (i < 0 || j < 0 || i >= GX || j >= GY) ? 0 : f[j * GX + i]; };   /* 槽壁外速度为 0 */
+    var samp = function (f, x, y) {                                     /* 双线性取值；x、y 以格为单位 */
+      x = LY.clamp(x - 0.5, 0, GX - 1.001); y = LY.clamp(y - 0.5, 0, GY - 1.001);
+      var i = x | 0, j = y | 0, fx = x - i, fy = y - j, k = j * GX + i;
+      return (f[k] * (1 - fx) + f[k + 1] * fx) * (1 - fy) + (f[k + GX] * (1 - fx) + f[k + GX + 1] * fx) * fy;
+    };
+    var splat = function (x, y, dx, dy, rad) {                          /* 往水里加一股力（单位：svg 像素 / 帧） */
+      var cx = (x - X0) / CW, cy = (y - Y0) / CH, r2 = rad * rad;
+      for (var j = Math.max(0, Math.floor(cy - rad * 2)); j < Math.min(GY, Math.ceil(cy + rad * 2)); j++)
+        for (var i = Math.max(0, Math.floor(cx - rad * 2)); i < Math.min(GX, Math.ceil(cx + rad * 2)); i++) {
+          var ddx = i + 0.5 - cx, ddy = j + 0.5 - cy, w = Math.exp(-(ddx * ddx + ddy * ddy) / r2), k = I(i, j);
+          u[k] += dx * w; v[k] += dy * w;
+        }
+    };
+    var stepField = function (f) {
+      var i, j, k, n;
+      for (j = 0; j < GY; j++) for (i = 0; i < GX; i++) {               /* 1 平流 */
+        k = I(i, j);
+        u2[k] = samp(u, i + 0.5 - u[k] / CW * f, j + 0.5 - v[k] / CH * f);
+        v2[k] = samp(v, i + 0.5 - u[k] / CW * f, j + 0.5 - v[k] / CH * f);
+      }
+      for (j = 0; j < GY; j++) for (i = 0; i < GX; i++)                 /* 2 涡量增强：让小旋涡多转一会儿 */
+        wc[I(i, j)] = (at(v2, i + 1, j) - at(v2, i - 1, j) - at(u2, i, j + 1) + at(u2, i, j - 1)) * 0.5;
+      for (j = 1; j < GY - 1; j++) for (i = 1; i < GX - 1; i++) {
+        k = I(i, j);
+        var gx = (Math.abs(wc[k + 1]) - Math.abs(wc[k - 1])) * 0.5, gy = (Math.abs(wc[k + GX]) - Math.abs(wc[k - GX])) * 0.5;
+        var gl = Math.sqrt(gx * gx + gy * gy) + 1e-5;
+        u2[k] += EPS * (gy / gl) * wc[k] * f; v2[k] -= EPS * (gx / gl) * wc[k] * f;
+      }
+      for (j = 0; j < GY; j++) for (i = 0; i < GX; i++)                 /* 3 压力投影：水不可压缩 */
+        dv[I(i, j)] = -0.5 * (at(u2, i + 1, j) - at(u2, i - 1, j) + at(v2, i, j + 1) - at(v2, i, j - 1));
+      for (n = 0; n < 28; n++) {                                         /* 上一帧的压力当初值，收敛得快 */
+        for (j = 0; j < GY; j++) for (i = 0; i < GX; i++) {
+          k = I(i, j);
+          var pc = pr[k];
+          pq[k] = (dv[k] + (i > 0 ? pr[k - 1] : pc) + (i < GX - 1 ? pr[k + 1] : pc) + (j > 0 ? pr[k - GX] : pc) + (j < GY - 1 ? pr[k + GX] : pc)) * 0.25;
+        }
+        var t = pr; pr = pq; pq = t;
+      }
+      var dk = Math.pow(DECAY, f);
+      for (j = 0; j < GY; j++) for (i = 0; i < GX; i++) {
+        k = I(i, j);
+        var pc2 = pr[k];
+        var px = ((i < GX - 1 ? pr[k + 1] : pc2) - (i > 0 ? pr[k - 1] : pc2)) * 0.5;
+        var py = ((j < GY - 1 ? pr[k + GX] : pc2) - (j > 0 ? pr[k - GX] : pc2)) * 0.5;
+        u[k] = (u2[k] - px) * dk; v[k] = (v2[k] - py) * dk;
+        if (i === 0 || i === GX - 1) u[k] *= 0.5;
+        if (j === GY - 1) v[k] *= 0.5;
+      }
+    };
+
+    /* —— 纤维 —— */
+    var rr = GEN.rng(17), P = [], NP = 240, k;
+    var spawn = function (p, anywhere) {
+      p.x = X0 + 14 + rr() * (X1 - X0 - 28);
+      p.y = Y0 + 14 + rr() * (Y1 - Y0 - 30);
+      p.vx = p.vy = 0; p.st = 0; p.al = anywhere ? 1 : 0;
+    };
+    for (k = 0; k < NP; k++) {
+      var p0 = { z: Math.pow(rr(), 0.8), a: rr() * Math.PI, len: 8 + rr() * 16, c: (rr() - 0.5) * 0.9, w: rr() * 1000 };
+      spawn(p0, true); P.push(p0);
+    }
+    P.sort(function (a, b) { return a.z - b.z; });
+    var LAYER = [                                                         /* 远 / 中 / 近 */
+      { s: 'rgba(170,146,122,.24)', w: 0.8 },
+      { s: 'rgba(150,118,90,.4)',   w: 1.1 },
+      { s: 'rgba(128,92,62,.6)',    w: 1.5 }
+    ];
+
+    /* —— 纸帘 —— */
+    var moulds = {};
+    var mould = function (id, x, y, rot, under, cap) {
+      var m = moulds[id] || (moulds[id] = { px: x, py: y });
+      m.x = x; m.y = y; m.rot = rot; m.under = under; m.cap = cap; m.seen = performance.now();
+    };
+    var stir = function (x, y, dx, dy) {
+      if (x < X0 || x > X1 || y > Y1 || y < surf(x)) return;
+      splat(x, y, LY.clamp(dx, -24, 24) * 0.3, LY.clamp(dy, -24, 24) * 0.3, 1.6);
+    };
+
+    /* —— canvas —— */
+    var cv = document.createElement('canvas'), ctx = cv.getContext('2d'), dpr = 1, sc = 1, ox = 0, oy = 0;
+    cv.className = 'lao-fluid'; cv.setAttribute('aria-hidden', 'true');
+    box.insertBefore(cv, box.firstChild);
+    var fit = function () {
+      var b = box.getBoundingClientRect(), s = svg.getBoundingClientRect();
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      cv.width = Math.round(b.width * dpr); cv.height = Math.round(b.height * dpr);
+      sc = s.width / 900; ox = s.left - b.left; oy = s.top - b.top;
+    };
+    fit();
+    new ResizeObserver(fit).observe(box);
+
+    var T = 0, live = false;
+    var tick = function (time, dtMs) {
+      var f = Math.min((dtMs || 16.7) / 16.7, 2.5), now = performance.now(), i;
+      T += dtMs || 16.7;
+
+      /* 纸帘推水 / 捞纤维 */
+      for (var id in moulds) {
+        var m = moulds[id];
+        var mvx = (m.x - m.px) / f, mvy = (m.y - m.py) / f;
+        m.px = m.x; m.py = m.y;
+        if (now - m.seen > 160 || !m.under || (mvx === 0 && mvy === 0)) { m.mvx = m.mvy = 0; continue; }
+        m.mvx = mvx; m.mvy = mvy;
+        var c = Math.cos(m.rot), s = Math.sin(m.rot);
+        for (var t = -100; t <= 100; t += 20) {
+          var wx = m.x + c * t, wy = m.y + s * t;
+          if (wy > surf(wx) && wy < Y1 && wx > X0 && wx < X1) splat(wx, wy, mvx * 0.35, mvy * 0.35, 1.2);
+        }
+        var speed = Math.sqrt(mvx * mvx + mvy * mvy) * 60;              /* svg 像素 / 秒 */
+        var pCap = LY.clamp(1.3 - speed / 1000, 0.1, 1) * 0.45;
+        for (i = 0; i < NP; i++) {
+          var q = P[i];
+          if (q.st) continue;
+          var rx = q.x - m.x, ry = q.y - m.y, al = rx * c + ry * s, ac = -rx * s + ry * c;
+          if (Math.abs(al) > 108 || Math.abs(ac) > 12) continue;
+          if (m.cap && mvy < -0.4 && ac < 0 && rr() < pCap * f) { q.st = 1; q.mid = id; q.along = al; continue; }
+          var push = ac < 0 ? -12 : 12;                                   /* 被帘子推开，并带着走一段 */
+          q.x = m.x + c * al - s * push; q.y = m.y + s * al + c * push;
+          q.vx += mvx * 0.4; q.vy += mvy * 0.4;
+        }
+      }
+
+      stepField(f);
+
+      /* 纤维随水走 */
+      for (i = 0; i < NP; i++) {
+        var p = P[i];
+        if (p.st === 1) {                                                 /* 落在帘上：跟着帘子走，慢慢并进帘上的浆层 */
+          var mm = moulds[p.mid], cc = Math.cos(mm.rot), ss = Math.sin(mm.rot);
+          p.x = mm.x + cc * p.along + ss * 11; p.y = mm.y + ss * p.along - cc * 11; p.a = mm.rot;
+          p.al -= 0.03 * f;
+          if (p.al <= 0) { p.st = 2; p.al = 0; p.back = now + 1600 + rr() * 2800; }
+          continue;
+        }
+        if (p.st === 2) { if (now > p.back) spawn(p); continue; }        /* 过一会儿，槽里又"加了浆" */
+        if (p.al < 1) p.al = Math.min(1, p.al + 0.015 * f);
+        var gx = (p.x - X0) / CW, gy = (p.y - Y0) / CH, fu = samp(u, gx, gy), fv = samp(v, gx, gy);
+        var dk = 0.5 + 0.5 * p.z;
+        /* 槽里一直有一股很慢的暗流（无散度的正弦流），纤维不会全沉到一处；再加一点各自的晃动 */
+        var nx = 0.13 * Math.sin(p.y * 0.019 + T * 0.00031) + Math.sin(T * 0.0004 + p.w) * 0.03;
+        var ny = 0.09 * Math.cos(p.x * 0.013 - T * 0.00024) + Math.cos(T * 0.0003 + p.w * 1.7) * 0.025;
+        /* 靠近槽壁、槽底时被轻轻推回来 */
+        if (p.x < X0 + 34) nx += (X0 + 34 - p.x) * 0.012; else if (p.x > X1 - 34) nx -= (p.x - X1 + 34) * 0.012;
+        if (p.y > Y1 - 30) ny -= (p.y - Y1 + 30) * 0.012;
+        p.vx += (fu * dk + nx - p.vx) * 0.16 * f; p.vy += (fv * dk + ny - p.vy) * 0.16 * f;
+        p.x += p.vx * f; p.y += p.vy * f;
+        var sp = Math.sqrt(fu * fu + fv * fv);
+        if (sp > 0.12) {                                                  /* 纤维顺水流方向转（纤维两头一样，按 180° 取最近） */
+          var da = Math.atan2(fv, fu) - p.a;
+          da = ((da + Math.PI / 2) % Math.PI + Math.PI) % Math.PI - Math.PI / 2;
+          p.a += da * Math.min(0.1, sp * 0.025) * f;
+        }
+        var top = surf(p.x) + 6;
+        if (p.y < top) { p.y = top; p.vy = Math.abs(p.vy) * 0.3; }
+        if (p.y > Y1 - 8) { p.y = Y1 - 8; p.vy = -Math.abs(p.vy) * 0.3; }
+        if (p.x < X0 + 6) { p.x = X0 + 6; p.vx = Math.abs(p.vx) * 0.3; }
+        if (p.x > X1 - 6) { p.x = X1 - 6; p.vx = -Math.abs(p.vx) * 0.3; }
+      }
+
+      /* 画 */
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+      ctx.setTransform(dpr * sc, 0, 0, dpr * sc, dpr * ox, dpr * oy);
+      ctx.save(); ctx.beginPath();
+      ctx.moveTo(X0, surf(X0));
+      for (var sx = X0 + 16; sx < X1; sx += 16) ctx.lineTo(sx, surf(sx));
+      ctx.lineTo(X1, surf(X1)); ctx.lineTo(X1, Y1 - 20); ctx.quadraticCurveTo(X1, Y1, X1 - 20, Y1);
+      ctx.lineTo(X0 + 20, Y1); ctx.quadraticCurveTo(X0, Y1, X0, Y1 - 20); ctx.closePath(); ctx.clip();
+      ctx.lineCap = 'round';
+      var draw = function (p) {
+        var L = p.len * (0.6 + 0.6 * p.z), h = L / 2, ca = Math.cos(p.a), sa = Math.sin(p.a);
+        ctx.moveTo(p.x - ca * h, p.y - sa * h);
+        ctx.quadraticCurveTo(p.x - sa * p.c * L, p.y + ca * p.c * L, p.x + ca * h, p.y + sa * h);
+      };
+      for (var li = 0; li < 3; li++) {
+        ctx.strokeStyle = LAYER[li].s; ctx.lineWidth = LAYER[li].w;
+        ctx.globalAlpha = 1; ctx.beginPath();
+        var fading = [];
+        for (i = 0; i < NP; i++) {
+          var r = P[i], lay = r.z < 0.34 ? 0 : (r.z < 0.67 ? 1 : 2);
+          if (lay !== li || r.st === 2) continue;
+          if (r.al >= 1 && r.st === 0) draw(r); else fading.push(r);
+        }
+        ctx.stroke();
+        for (i = 0; i < fading.length; i++) { ctx.globalAlpha = fading[i].al; ctx.beginPath(); draw(fading[i]); ctx.stroke(); }
+      }
+      ctx.restore();
+    };
+    var active = function (on) {
+      if (on === live) return;
+      live = on;
+      if (on) { fit(); gsap.ticker.add(tick); } else gsap.ticker.remove(tick);
+    };
+    return { mould: mould, stir: stir, active: active };
+  }
+
   function initLao() {
     var D = SITE.lao, PH = D.phases, sec = $('#s4'), svg = $('.lao-svg', sec);
     $('.vat', svg).innerHTML = ART.vat;
@@ -364,17 +710,30 @@
       if (!running) { running = true; gsap.ticker.add(wtick); }
       ripple(x);
     };
+    var nudge = function (x, amt) {                    /* 指针掠过水面：只起伏，不画水圈 */
+      var c = Math.round((x - WX0) / (WX1 - WX0) * (WN - 1));
+      for (var k = -1; k <= 1; k++) { var j = c + k; if (j >= 0 && j < WN) vel[j] += amt * (1 - Math.abs(k) * 0.4); }
+      if (!running) { running = true; gsap.ticker.add(wtick); }
+    };
+    var surfY = function (x) {
+      var t = LY.clamp((x - WX0) / (WX1 - WX0), 0, 1) * (WN - 1), k = Math.min(WN - 2, t | 0), f = t - k;
+      return WY + off[k] * (1 - f) + off[k + 1] * f;
+    };
     wpath();
+
+    /* —— 槽里的水和纤维：鼠标 / 触控板时用 canvas 流体；其余情况用下面的 SVG 纤维 —— */
+    var fluid = (!LY.reduced && LY.mq.fine.matches && window.ResizeObserver) ? makePulpFluid(svg, $('.lao-canvas', sec), surfY) : null;
+    if (fluid) ScrollTrigger.create({ trigger: sec, start: 'top bottom', end: 'bottom top', onToggle: function (s) { fluid.active(s.isActive); } });
 
     /* —— 浆里的纤维粒子（G03） —— */
     var pulpG = $('.vat-pulp', svg), rr = GEN.rng(5), pf = [];
-    for (i = 0; i < (LY.isPhone() ? 18 : 34); i++) {
+    for (i = 0; i < (fluid ? 0 : LY.isPhone() ? 18 : 34); i++) {
       var fp = document.createElementNS(NS, 'path');
       fp.setAttribute('class', 'pulp-fiber');
       fp.setAttribute('d', GEN.fiber(rr, 90 + rr() * 720, 228 + rr() * 240, 10 + rr() * 18, rr() * Math.PI, 0.4));
       pulpG.appendChild(fp); pf.push(fp);
     }
-    if (!LY.reduced) {
+    if (!LY.reduced && !fluid) {
       var drift = gsap.timeline({ paused: true, repeat: -1, yoyo: true });
       pf.forEach(function (p) {
         drift.to(p, { x: (rr() - 0.5) * 30, y: (rr() - 0.5) * 16, rotation: (rr() - 0.5) * 40, transformOrigin: '50% 50%', duration: 3 + rr() * 3, ease: 'sine.inOut' }, 0);
@@ -459,6 +818,7 @@
     };
     var update = function (u, now) {
       var p = place(mould, u);
+      if (fluid) fluid.mould('main', p[0], p[1], rotAt(u) * Math.PI / 180, p[1] + 9 > WY, true);
       var dt = Math.max(1e-3, (now - st.lastT) / 1000), v = Math.max(0, (u - st.lastU) / dt);
       st.v = st.v == null ? v : st.v * 0.7 + v * 0.3;
       addTrace(u, st.v);
@@ -472,7 +832,10 @@
     var backToStart = function () {
       st.busy = true;
       var o = { u: st.u };
-      gsap.to(o, { u: 0, duration: LY.reduced ? 0 : 0.6, ease: 'fu', onUpdate: function () { place(mould, o.u); }, onComplete: function () {
+      gsap.to(o, { u: 0, duration: LY.reduced ? 0 : 0.6, ease: 'fu', onUpdate: function () {
+        var p = place(mould, o.u);
+        if (fluid) fluid.mould('main', p[0], p[1], rotAt(o.u) * Math.PI / 180, p[1] + 9 > WY, false);
+      }, onComplete: function () {
         st.busy = false; idx = 0; st.u = st.lastU = 0; place(mould, 0); setPulp(0); setPhase(-1);
       } });
     };
@@ -501,6 +864,7 @@
         tl.to(o, { u: ph.u[1], duration: durs[k], ease: 'none', onUpdate: function () {
           if (opt.ghost) {
             var p = place(ghost, o.u), under = p[1] + 9 > WY;
+            if (fluid) fluid.mould('ghost', p[0], p[1], rotAt(o.u) * Math.PI / 180, under, false);
             if (under !== st.gIn) { st.gIn = under; disturb(p[0], under ? 4 : -3); }
           } else update(o.u, performance.now());
         } });
@@ -558,6 +922,23 @@
     });
     grip.addEventListener('pointerup', function () { endDrag(false); });
     grip.addEventListener('pointercancel', function () { endDrag(false); });
+
+    /* —— 指针在槽上划过：搅水；掠过水面：水面起伏，穿过水面时起一圈水纹 —— */
+    if (fluid) {
+      var hp = null, lastRing = 0;
+      svg.addEventListener('pointermove', function (e) {
+        if (st.dragging) { hp = null; return; }
+        var q = toSvg(e), now = performance.now();
+        if (hp && q.x > WX0 && q.x < WX1) {
+          var dx = q.x - hp.x, dy = q.y - hp.y, near = Math.abs(q.y - WY);
+          fluid.stir(q.x, q.y, dx, dy);
+          if (near < 40) nudge(q.x, LY.clamp(dy * 0.14 + Math.abs(dx) * 0.02, -1.8, 1.8) * (1 - near / 40));
+          if ((hp.y - WY) * (q.y - WY) < 0 && now - lastRing > 260) { lastRing = now; disturb(q.x, dy > 0 ? 3 : -2.5); }
+        }
+        hp = { x: q.x, y: q.y };
+      });
+      svg.addEventListener('pointerleave', function () { hp = null; });
+    }
 
     /* —— 按钮 / 键盘替代 —— */
     var form = $('#lao-alt'), toggle = $('.lao-alt-toggle', sec), names = { slow: '慢', ok: '合适', fast: '快' };
@@ -624,6 +1005,38 @@
   }
 
   /* ======================= 6 · 它不是宣纸的别名 ======================= */
+  /* 分类卡：三张纸各是各的样子——
+       龙游皮纸：纸白，长而细的树皮纤维，撕口带纤维须；
+       宣纸：更白，"云絮"般的大块浓淡，纤维短而少，毛边柔；
+       竹纸：淡黄，短粗纤维 + 零星竹屑，边口较齐。 */
+  var SHEETS = {
+    lyp: { amp: 5,   step: 8,  n: 42, len: [70, 190], curl: 0.4,  hair: 16, cloud: '.05 .08',   cloudOp: .3,  speck: 0 },
+    xz:  { amp: 3,   step: 10, n: 14, len: [16, 50],  curl: 0.3,  hair: 0,  cloud: '.011 .015', cloudOp: .4, speck: 0 },
+    zz:  { amp: 2.2, step: 13, n: 80, len: [6, 22],   curl: 0.12, hair: 0,  cloud: '.07 .1',    cloudOp: .28, speck: 28 }
+  };
+  function sheetSVG(seed, key) {
+    var o = SHEETS[key] || SHEETS.lyp, r = GEN.rng(seed), id = 'sp' + seed, fib = '', hair = '', speck = '', k;
+    var sheet = GEN.deckle(6, 6, 288, 388, { amp: o.amp, step: o.step, seed: seed });
+    for (k = 0; k < o.n; k++) fib += '<path d="' + GEN.fiber(r, 8 + r() * 284, 8 + r() * 384, o.len[0] + r() * (o.len[1] - o.len[0]), r() * Math.PI, o.curl) + '"/>';
+    for (k = 0; k < o.hair; k++) {                      /* 皮纸撕口处的纤维须：从四边往外探 */
+      var side = k % 4, t = r(), x = side === 1 ? 294 : side === 3 ? 6 : 10 + t * 280, y = side === 0 ? 6 : side === 2 ? 394 : 10 + t * 380;
+      var ang = [-Math.PI / 2, 0, Math.PI / 2, Math.PI][side] + (r() - 0.5) * 0.9;
+      hair += '<path d="' + GEN.fiber(r, x, y, 8 + r() * 14, ang, 0.6) + '"/>';
+    }
+    for (k = 0; k < o.speck; k++) {                     /* 竹纸里没打碎的竹屑 */
+      speck += '<ellipse cx="' + (14 + r() * 272).toFixed(1) + '" cy="' + (14 + r() * 372).toFixed(1) + '" rx="' + (0.8 + r() * 1.8).toFixed(1) +
+        '" ry="' + (0.4 + r() * 0.7).toFixed(1) + '" transform="rotate(' + (r() * 180).toFixed(0) + ')" transform-origin="center"/>';
+    }
+    return '<svg class="gcard-paper sp-' + key + '" viewBox="0 0 300 400" preserveAspectRatio="none" aria-hidden="true">' +
+      '<defs><clipPath id="' + id + '"><path d="' + sheet + '"/></clipPath>' +
+      '<filter id="' + id + 'n" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="' + o.cloud + '" numOctaves="4" seed="' + seed + '"/>' +
+      '<feColorMatrix values="0 0 0 0 .48  0 0 0 0 .38  0 0 0 0 .26  0 0 0 .9 -.3"/></filter></defs>' +
+      '<path class="gp-sheet" d="' + sheet + '"/>' +
+      '<g clip-path="url(#' + id + ')"><rect width="300" height="400" filter="url(#' + id + 'n)" opacity="' + o.cloudOp + '"/>' +
+      '<g class="gp-fibers">' + fib + '</g>' + (speck ? '<g class="sp-speck">' + speck + '</g>' : '') + '</g>' +
+      '<path class="gp-edge" d="' + sheet + '"/>' + (hair ? '<g class="gp-hair">' + hair + '</g>' : '') + '</svg>';
+  }
+
   function initSort() {
     var S = SITE.sort, sec = $('#s6'), pool = $('.sort-pool', sec), wrap = $('.sort-cards', sec), msgEl = $('.sort-msg', sec);
     pool.innerHTML = S.chips.map(function (c) {
@@ -631,10 +1044,10 @@
     }).join('');
     wrap.innerHTML = S.cards.map(function (c) {
       return '<div class="scard flip" data-card="' + c.id + '"><div class="flip-inner">' +
-        '<div class="face front"><button type="button" class="scard-target" aria-label="' + c.name + '：把选中的标签放到这里">' + c.name + '</button>' +
+        '<div class="face front">' + sheetSVG(61 + S.cards.indexOf(c) * 2, c.id) + '<button type="button" class="scard-target" aria-label="' + c.name + '：把选中的标签放到这里">' + c.name + '</button>' +
           '<img class="scard-motif" src="assets/img/card-' + c.id + '.webp" alt="" draggable="false">' +
           '<div class="scard-slots"><div class="slot" data-slot="mat"><span class="slot-label">原料</span></div><div class="slot" data-slot="place"><span class="slot-label">产地</span></div></div></div>' +
-        '<div class="face back" aria-hidden="true"><p class="scard-name">' + c.name + '</p><dl>' +
+        '<div class="face back" aria-hidden="true">' + sheetSVG(62 + S.cards.indexOf(c) * 2, c.id) + '<p class="scard-name">' + c.name + '</p><dl>' +
           c.back.map(function (kv) { return '<div><dt>' + kv[0] + '</dt><dd>' + kv[1] + '</dd></div>'; }).join('') + '</dl>' +
           (c.src ? '<p><cite class="src">' + c.src + '</cite></p>' : '') + '</div>' +
         '</div><button type="button" class="btn-text scard-flip" disabled>翻牌看答案</button></div>';
@@ -784,9 +1197,16 @@
     };
     items.forEach(function (it, i) {
       var b = $('.use-btn', it);
-      b.addEventListener('click', function () { act(i); });
-      b.addEventListener('focus', function () { if (!LY.isPhone()) act(i); });
-      if (LY.mq.fine.matches) it.addEventListener('pointerenter', function () { if (!LY.isPhone()) act(i); });
+      /* 颜色从指针进来的那一点铺开；键盘 / 点按时从底边中间升起 */
+      var from = function (fx, fy) { if (i !== cur) { it.style.setProperty('--fx', fx); it.style.setProperty('--fy', fy); } };
+      b.addEventListener('click', function () { from('50%', '100%'); act(i); });
+      b.addEventListener('focus', function () { if (!LY.isPhone()) { from('50%', '100%'); act(i); } });
+      if (LY.mq.fine.matches) it.addEventListener('pointerenter', function (e) {
+        if (LY.isPhone()) return;
+        var r = it.getBoundingClientRect();
+        from(((e.clientX - r.left) / r.width * 100).toFixed(1) + '%', ((e.clientY - r.top) / r.height * 100).toFixed(1) + '%');
+        act(i);
+      });
     });
   }
 
@@ -916,7 +1336,7 @@
       return o ? '开头我猜的是：' + o.label + (fg === SITE.guess.answer ? '（猜对了）' : '') : '';
     };
     var draw = function (cv) {
-      var ctx = cv.getContext('2d'), W = 900, H = 1200, serif = css('--f-serif'), kai = css('--f-kai'), sans = css('--f-sans');
+      var ctx = cv.getContext('2d'), W = 900, H = 1200, serif = css('--f-serif'), xing = css('--f-xing'), kai = css('--f-kai'), sans = css('--f-sans');
       var ink = css('--ink'), ink2 = css('--ink-2'), bark = css('--bark'), y, k;
       ctx.clearRect(0, 0, W, H);
       ctx.fillStyle = css('--rice'); ctx.fillRect(0, 0, W, H);
@@ -927,7 +1347,7 @@
       for (k = 0; k < 40; k++) ctx.stroke(new Path2D(GEN.fiber(r, 80 + r() * 700, 80 + r() * 1040, 40 + r() * 90, r() * Math.PI, 0.3)));
       ctx.textBaseline = 'alphabetic';
       ctx.fillStyle = ink2; ctx.font = '26px ' + sans; ctx.fillText('浙江 · 衢州 · 龙游', 96, 150);
-      ctx.fillStyle = ink; ctx.font = '64px ' + serif; ctx.fillText('我认识了', 96, 250); ctx.fillText('一张龙游皮纸', 96, 336);
+      ctx.fillStyle = ink; ctx.font = '76px ' + xing; ctx.fillText('我认识了', 96, 250); ctx.fillText('一张龙游皮纸', 96, 340);
       ctx.strokeStyle = bark; ctx.lineWidth = 2; ctx.stroke(new Path2D(GEN.wave(96, 804, 400, 3, 8)));
       y = 490; ctx.font = '30px ' + sans;
       Q.forEach(function (q, i) {
@@ -970,7 +1390,10 @@
     };
     var showShare = function () {
       msg.textContent = '三道题做完了。这是你的卡片：';
-      draw(canvas); share.hidden = false; stack.hidden = true; LY.refresh();
+      draw(canvas);
+      /* 行书只在这里第一次用到：字体到了再画一遍，免得标题落成后备字体 */
+      if (document.fonts) document.fonts.load('76px "Longyou Xing"', '我认识了一张龙游皮纸').then(function () { draw(canvas); });
+      share.hidden = false; stack.hidden = true; LY.refresh();
       if (LY.reduced) { gsap.set(sealSvg, { rotation: SEAL.rot }); return; }
       gsap.fromTo(canvas, { filter: 'blur(6px) grayscale(1) brightness(.86)' }, { filter: 'blur(0px) grayscale(0) brightness(1)', duration: 1.5, ease: 'lao' });
       gsap.fromTo(sealSvg, { scale: 1.3, opacity: 0, rotation: -10 }, { scale: 1, opacity: 1, rotation: SEAL.rot, duration: 0.9, ease: 'elastic.out(1,.7)', delay: 1.3 });

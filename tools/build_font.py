@@ -1,6 +1,7 @@
 """把整套中文字体裁成"本站用到的字"，输出 woff2。改了文案后重跑一次。
 
-用法：python3 -I tools/build_font.py <原字体.ttf> <输出.woff2> [子集内部名]
+用法：python3 -I tools/build_font.py <原字体.ttf> <输出.woff2> [子集内部名] [用字文件]
+  给了"用字文件"就只收文件里的字（行书只用在几处，不必收全站的字）。
 
 授权说明（IPA Font License 1.0）：子集属于"派生程序"，
 不能沿用原字体名 → 这里把内部名改成 "Longyou Serif Subset"，版权与授权条目原样保留。
@@ -20,11 +21,15 @@ FILES = ['index.html', 'assets/js/data.js', 'assets/js/sections.js', 'assets/js/
 
 # 1. 收集用字：页面与脚本里出现的所有字符 + 常用中文标点、数字、拉丁字母
 text = ''
-for f in FILES:
-    text += open(os.path.join(ROOT, f), encoding='utf-8').read()
+if len(sys.argv) > 4:
+    text = open(sys.argv[4], encoding='utf-8').read()
+else:
+    for f in FILES:
+        text += open(os.path.join(ROOT, f), encoding='utf-8').read()
 text = re.sub(r'\s', '', text)
-extra = '０１２３４５６７８９，。、；：？！“”‘’（）《》〈〉【】〔〕——……·・—–-~～%％+＋/×→←↓↑↻⟷'
-extra += ''.join(chr(c) for c in range(0x20, 0x7F))
+extra = '，。、；：？！“”‘’（）——……·—'
+if len(sys.argv) <= 4:
+    extra += '０１２３４５６７８９《》〈〉【】〔〕・–-~～%％+＋/×→←↓↑↻⟷' + ''.join(chr(c) for c in range(0x20, 0x7F))
 chars = sorted(set(text + extra))
 print('用字数：', len(chars), '（其中汉字', sum(1 for c in chars if '一' <= c <= '鿿'), '个）')
 
