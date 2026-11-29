@@ -325,7 +325,12 @@ html.is-reduced .hero-hint { display: none; } /* 不会"散开"，提示语就�
 .guess-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: clamp(10px, 1.6vw, 24px); margin: 2rem 0 1.5rem; }
 .gcard { aspect-ratio: 3 / 4; border: 0; padding: 0; background: none; cursor: pointer; text-align: left; }
 /* 卡面是一张撕边的皮纸（SVG 画在最底层），不再用方框 */
-.gcard .face { padding: 1.5rem 1.5rem 1.4rem; display: flex; flex-direction: column; isolation: isolate; }
+.gcard .face { padding: 10% 10% 9%; display: flex; flex-direction: column; isolation: isolate; }
+/* 每种外形能写字的范围不一样：竹筒两侧收、上口斜；麻两端有须；棉团四周是圆瓣。
+   内边距用百分比（以卡宽为基准），卡片变窄时一起缩，字始终落在纸面里 */
+.gcard.gk-q-bamboo .face { padding: 15% 13% 11%; }
+.gcard.gk-q-hemp .face   { padding: 16% 13% 15%; }
+.gcard.gk-q-cotton .face { padding: 14% 14% 13%; }
 .gcard .back { gap: .6rem; }
 .gcard-paper { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; overflow: visible;
   filter: drop-shadow(0 1px 1px rgba(28,27,25,.16)) drop-shadow(0 8px 16px rgba(28,27,25,.07)); }
@@ -403,7 +408,7 @@ html.is-reduced .hero-hint { display: none; } /* 不会"散开"，提示语就�
 .gcard-label { font-family: var(--f-serif); font-size: clamp(1.3rem, 1rem + 1vw, 2rem); }
 .gcard-label.sm { font-size: 1.2rem; }
 .gcard-back { font-size: .9rem; line-height: 1.65; }
-.gcard .mark { right: 10px; bottom: 10px; }
+.gcard .mark { right: 11%; bottom: 9%; }
 .gcard[aria-checked="true"] .back .gp-edge { stroke: var(--bark); stroke-width: 2.2; }
 .gcard.is-done { cursor: default; }
 .guess-feedback { font-family: var(--f-serif); font-size: 1.25rem; min-height: 1.6em; }

@@ -225,7 +225,7 @@
   function initGuess() {
     var g = SITE.guess, sec = $('#s1'), wrap = $('.guess-cards', sec), fb = $('.guess-feedback', sec), more = $('.guess-more', sec);
     wrap.innerHTML = g.options.map(function (o, i) {
-      return '<button type="button" class="gcard flip" role="radio" aria-checked="false" tabindex="' + (i ? -1 : 0) + '" data-key="' + o.key + '">' +
+      return '<button type="button" class="gcard flip gk-' + o.icon + '" role="radio" aria-checked="false" tabindex="' + (i ? -1 : 0) + '" data-key="' + o.key + '">' +
         '<span class="flip-inner">' +
           '<span class="face front">' + paperCard(31 + i * 2, o.icon, true) + '<span class="gcard-key" aria-hidden="true">' + o.key + '</span>' +
             '<img class="gcard-icon" src="assets/img/' + o.icon + '.webp" alt="" draggable="false">' +
