@@ -4,6 +4,13 @@
    ========================================================================= */
 
 /* ---------- Tokens ---------- */
+/* 标题宋体：Sky Heart Clear Serif SC 的本站子集（tools/build_font.py 生成；IPA Font License 1.0） */
+@font-face {
+  font-family: "Longyou Serif";
+  src: url("../fonts/longyou-serif.woff2") format("woff2");
+  font-weight: 400; font-style: normal; font-display: swap;
+}
+
 :root {
   --paper: #F3EFE6;
   --rice:  #E7DFCF;
@@ -15,7 +22,7 @@
   --ink-2: #5E5B55;              /* 次要文字（纸白上 ≥4.5） */
   --line:  color-mix(in srgb, var(--ink), var(--paper) 82%);
 
-  --f-serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif;
+  --f-serif: "Longyou Serif", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif;
   --f-kai:   "LXGW WenKai", "Kaiti SC", "STKaiti", "KaiTi", "BiauKai", serif;
   --f-sans:  "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
 
