@@ -124,8 +124,13 @@ def quadrant(name):
     print(f'{name}: 左上/右上镜像误差 {mirror_err:.2f}（≈0 说明确实是镜像拼的）')
     return tl
 
-bark = quadrant('bark-tile.png')
-save(Image.fromarray(bark.astype(np.uint8)), 'bark.webp', q=80)          # 不平铺，按树皮条范围 slice 填充
+if os.path.exists(os.path.join(SRC, 'bark-tile-v2.webp')):
+    # v2（用户重做的纹理）：左右近似对称，中轴的"脊线"很显眼 → 只取左半边；首屏按树皮条范围 slice 填充，不平铺
+    v2 = load('bark-tile-v2.webp').convert('RGB')
+    save(v2.crop((0, 0, v2.width // 2, v2.height)), 'bark.webp', q=82)
+else:
+    bark = quadrant('bark-tile.png')
+    save(Image.fromarray(bark.astype(np.uint8)), 'bark.webp', q=80)
 
 def overlay(name, strength, out_name):
     """只保留明暗偏差：暗处 = 暖棕半透明，亮处 = 暖白半透明。叠在任何底色上都不改变整体颜色。"""

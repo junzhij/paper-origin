@@ -10,6 +10,12 @@
   src: url("../fonts/longyou-serif.woff2") format("woff2");
   font-weight: 400; font-style: normal; font-display: swap;
 }
+/* 强调楷体：霞鹜文楷（LXGW WenKai）的本站子集；SIL OFL 1.1，保留字体名不得用于修改版，故子集内部改名 */
+@font-face {
+  font-family: "Longyou Kai";
+  src: url("../fonts/longyou-kai.woff2") format("woff2");
+  font-weight: 400; font-style: normal; font-display: swap;
+}
 
 :root {
   --paper: #F3EFE6;
@@ -23,7 +29,7 @@
   --line:  color-mix(in srgb, var(--ink), var(--paper) 82%);
 
   --f-serif: "Longyou Serif", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif;
-  --f-kai:   "LXGW WenKai", "Kaiti SC", "STKaiti", "KaiTi", "BiauKai", serif;
+  --f-kai:   "Longyou Kai", "LXGW WenKai", "Kaiti SC", "STKaiti", "KaiTi", "BiauKai", serif;
   --f-sans:  "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
 
   --e-lao: cubic-bezier(.625, .05, 0, 1);
