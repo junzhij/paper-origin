@@ -279,6 +279,12 @@ html.intro-on body { overflow: hidden; }
 .hero-stage { position: absolute; left: 50%; top: 56%; transform: translate(-50%, -50%); width: min(92vw, 1100px); z-index: 1; pointer-events: none; }
 .hero-svg { width: 100%; height: auto; overflow: visible; }
 .hero-svg .fiber { fill: none; stroke: color-mix(in srgb, var(--bark), var(--paper) 40%); stroke-width: 1.4; stroke-linecap: round; }
+/* 首屏揭皮：洞里是浅色内皮 + 细纤维；洞口一圈深色撕口，往里一点阴影 */
+.hero-bast .hb-fill { fill: #E9DBC1; }
+.hero-bast .hb-fibers path { fill: none; stroke: rgba(132,94,60,.34); stroke-width: .8; stroke-linecap: round; }
+.hero-bast .hb-fibers path.l { stroke: rgba(255,250,238,.75); stroke-width: 1.1; }
+.hero-peel { pointer-events: none; }
+.hero-peel .hb-rim { fill: none; stroke: rgba(52,32,18,.62); stroke-width: 4.5; }
 .hero-svg .sheet-edge { stroke: color-mix(in srgb, var(--wet), transparent 50%); stroke-width: 1; }
 .hero-diptych { display: none; }
 .hero-sub { position: relative; z-index: 2; align-self: end; max-width: 26em; font-size: var(--fs-body); margin: 0; grid-row: 4; }
@@ -474,13 +480,17 @@ html.is-reduced .nodes-line, html.is-reduced .fold-btn { display: none; }
 }
 .drum-left { align-self: start; padding-top: 12vh; grid-column: 1; grid-row: 1; }
 .drum-count { font-family: var(--f-serif); font-size: 3rem; line-height: 1; margin: 0; font-variant-numeric: tabular-nums; }
+/* 页码滚动：新旧两个数字叠在同一格里，上下翻 */
+.drum-i { display: inline-grid; overflow: hidden; vertical-align: bottom; padding-block: .06em; perspective: 300px; }
+.drum-i .di { grid-area: 1 / 1; display: inline-block; transform-origin: 50% 50% -0.4em; backface-visibility: hidden; }
 .drum-of { font-size: 1.2rem; color: var(--ink-2); }
 .drum-words { position: relative; height: 70vh; grid-row: 1; grid-column: 2; }
 .drum-word { position: absolute; left: 0; right: 0; top: 50%; margin-top: -.55em; text-align: center; font-family: var(--f-serif); font-size: clamp(5rem, 9vw, 10rem); line-height: 1.1; will-change: transform, opacity; }
 .drum-right { align-self: center; max-width: 22em; }
 .drum-line { font-size: 1.15rem; min-height: 3.6em; }
 .drum-chip { font-family: var(--f-serif); font-size: 1rem; }
-.drum-sample { grid-column: 1; grid-row: 1; align-self: end; justify-self: start; width: min(24vw, 320px); margin-bottom: 2vh; pointer-events: none; opacity: .9; }
+.drum-sample { grid-column: 1; grid-row: 1; align-self: end; justify-self: start; width: min(24vw, 320px); margin-bottom: 2vh; pointer-events: none; opacity: .9; transform-origin: 30% 80%; }
+.drum-sample svg { overflow: visible; }
 .drum-sample svg { width: 100%; }
 .picto-strip { grid-column: 1 / -1; grid-row: 2; display: grid; grid-template-columns: repeat(6, 1fr); gap: 1rem; max-width: 920px; margin: 0 auto; width: 100%; }
 .picto-strip li { opacity: .28; transition: opacity .5s var(--e-fu); text-align: center; font-size: .8rem; color: var(--ink-2); }

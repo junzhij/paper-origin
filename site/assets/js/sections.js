@@ -53,6 +53,64 @@
       tl.to(f, { attr: { d: f.dataset.flat }, x: 0, y: 0, rotation: 0, duration: 0.28 }, 0.62 + i * 0.002);
     });
 
+    /* —— 悬停：指针在树皮上，就在那一处"揭开"一小块外皮，露出底下浅色的内皮和纤维。
+          边口参差，像撕开的；指针一动，底下松散的细纤维跟着轻轻晃；离开就合上。
+          往下滚、树皮开始散开后不再出现。只在鼠标 / 触控板时启用。 —— */
+    if (LY.mq.fine.matches) (function () {
+      var pin = $('.hero-pin', sec), platesG = LY.part(svg, 'plates'), cracksG = LY.part(svg, 'cracks');
+      var plateD = plates.map(function (g) { return g.querySelector('path').getAttribute('d'); }).join(' ');
+      var rr = GEN.rng(23), fine = '', k;
+      for (k = 0; k < 170; k++) fine += '<path' + (k % 3 ? '' : ' class="l"') + ' d="' + GEN.fiber(rr, 60 + rr() * 620, 176 + rr() * 150, 40 + rr() * 150, (rr() - 0.5) * 0.12, 0.08) + '"/>';
+      var BOX = 'maskUnits="userSpaceOnUse" x="-100" y="-100" width="1000" height="700"';
+      svg.querySelector('defs').insertAdjacentHTML('beforeend',
+        '<filter id="hh-f" filterUnits="userSpaceOnUse" x="-100" y="-100" width="1000" height="700">' +
+          '<feTurbulence type="fractalNoise" baseFrequency=".05 .035" numOctaves="3" seed="11" result="t"/>' +
+          '<feDisplacementMap in="SourceGraphic" in2="t" scale="24" xChannelSelector="R" yChannelSelector="G"/></filter>' +
+        '<mask id="hh-out" ' + BOX + '><rect x="-100" y="-100" width="1000" height="700" fill="#fff"/><ellipse class="hh" rx="0" ry="0" fill="#000" filter="url(#hh-f)"/></mask>' +
+        '<mask id="hh-in" ' + BOX + '><ellipse class="hh" rx="0" ry="0" fill="#fff" filter="url(#hh-f)"/></mask>' +
+        '<radialGradient id="hh-g"><stop offset=".5" stop-color="#4a2e18" stop-opacity="0"/><stop offset="1" stop-color="#4a2e18" stop-opacity=".38"/></radialGradient>' +
+        '<clipPath id="hh-clip"><path d="' + plateD + '"/></clipPath>');
+      /* 内皮：浅色底 + 密的细纤维，只在"洞"里看得见；原有的长纤维（往下滚会散开的那些）也从洞里露出来 */
+      LY.part(svg, 'inner').insertAdjacentHTML('beforebegin',
+        '<g class="hero-bast" mask="url(#hh-in)" clip-path="url(#hh-clip)"><path class="hb-fill" d="' + plateD + '"/>' +
+        '<g class="hb-fibers">' + fine + '</g></g>');
+      cracksG.insertAdjacentHTML('afterend',
+        '<g class="hero-peel" clip-path="url(#hh-clip)" mask="url(#hh-in)"><ellipse class="hh hb-shade" rx="0" ry="0" fill="url(#hh-g)"/></g>' +
+        '<g class="hero-peel" clip-path="url(#hh-clip)"><ellipse class="hh hb-rim" rx="0" ry="0" filter="url(#hh-f)"/></g>');
+      var holes = $$('.hh', svg), fibs = $('.hb-fibers', svg);
+      var st = { x: 400, y: 250, r: 0 }, open = false, last = null;
+      var apply = function () {
+        var r0 = Math.max(0, st.r);                                     /* 顺着树皮纹理撕：横向长、纵向短 */
+        holes.forEach(function (c) { c.setAttribute('cx', st.x.toFixed(1)); c.setAttribute('cy', st.y.toFixed(1)); c.setAttribute('rx', (r0 * 1.4).toFixed(1)); c.setAttribute('ry', (r0 * 0.82).toFixed(1)); });
+      };
+      var qx = gsap.quickTo(st, 'x', { duration: 0.45, ease: 'power3', onUpdate: apply });
+      var qy = gsap.quickTo(st, 'y', { duration: 0.45, ease: 'power3', onUpdate: apply });
+      var fx = gsap.quickTo(fibs, 'x', { duration: 0.9, ease: 'power3' }), fy = gsap.quickTo(fibs, 'y', { duration: 0.9, ease: 'power3' });
+      var calm = gsap.delayedCall(0.15, function () { fx(0); fy(0); }).pause();
+      var setOpen = function (on) {
+        if (on === open) return;
+        open = on;
+        if (on) { platesG.setAttribute('mask', 'url(#hh-out)'); cracksG.setAttribute('mask', 'url(#hh-out)'); }
+        gsap.to(st, { r: on ? 60 : 0, duration: on ? 0.7 : 0.45, ease: on ? 'back.out(1.6)' : 'power2.in', overwrite: 'auto', onUpdate: apply,
+          onComplete: function () { if (!open) { platesG.removeAttribute('mask'); cracksG.removeAttribute('mask'); } } });
+        if (!on) last = null;
+      };
+      var awake = function () { return tl.progress() < 0.02; };
+      pin.addEventListener('pointermove', function (e) {
+        if (!awake()) { setOpen(false); return; }
+        var pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+        var p = pt.matrixTransform(svg.getScreenCTM().inverse());
+        var onBark = p.x > 60 && p.x < 740 && p.y > 165 && p.y < 335;
+        if (onBark && !open) { st.x = p.x; st.y = p.y; apply(); }      /* 从指针落下的地方揭开 */
+        qx(p.x); qy(p.y);
+        if (last) { fx(LY.clamp((p.x - last.x) * 0.6, -10, 10)); fy(LY.clamp((p.y - last.y) * 0.6, -6, 6)); calm.restart(true); }
+        last = p;
+        setOpen(onBark);
+      });
+      pin.addEventListener('pointerleave', function () { setOpen(false); });
+      window.addEventListener('scroll', function () { if (open && !awake()) setOpen(false); }, { passive: true });
+    })();
+
     if (LY.full()) {
       ScrollTrigger.create({
         trigger: sec, start: 'top top', end: function () { return '+=' + Math.round(innerHeight * 1.8); },
@@ -386,17 +444,52 @@
     var wordsBox = $('.drum-words', sec), strip = $('.picto-strip', sec), sample = $('.sample-svg', sec);
     wordsBox.innerHTML = steps.map(function (s) { return '<p class="drum-word">' + s.word + '</p>'; }).join('');
     strip.innerHTML = steps.map(function (s, i) { return '<li><svg viewBox="0 0 160 160">' + ART['p' + (i + 1)] + '</svg>' + cn[i] + ' ' + s.word + '</li>'; }).join('');
-    sample.innerHTML = steps.map(function (s, i) {
-      return '<g data-state="' + i + '"><image href="assets/img/m' + (i + 1) + '.webp" width="400" height="300" preserveAspectRatio="xMidYMid slice"/></g>';
-    }).join('');
+    /* 左下的实物图：每换一步，新图像颜料洇开一样从一角"渗"出来，带一点回弹；旧图下沉、淡出 */
+    sample.innerHTML = '<defs><filter id="dmf" filterUnits="userSpaceOnUse" x="-60" y="-60" width="520" height="420">' +
+        '<feTurbulence type="fractalNoise" baseFrequency=".022 .03" numOctaves="3" seed="4" result="t"/>' +
+        '<feDisplacementMap in="SourceGraphic" in2="t" scale="46" xChannelSelector="R" yChannelSelector="G"/></filter>' +
+      steps.map(function (s, i) {
+        return '<mask id="dm' + i + '" maskUnits="userSpaceOnUse" x="-60" y="-60" width="520" height="420"><circle cx="200" cy="150" r="0" fill="#fff" filter="url(#dmf)"/></mask>';
+      }).join('') + '</defs>' +
+      steps.map(function (s, i) {
+        return '<g data-state="' + i + '" mask="url(#dm' + i + ')"><image href="assets/img/m' + (i + 1) + '.webp" width="400" height="300" preserveAspectRatio="xMidYMid slice"/></g>';
+      }).join('');
     var words = $$('.drum-word', wordsBox), lis = $$('li', strip), states = $$('[data-state]', sample);
     var line = $('.drum-line', sec), chip = $('.drum-chip', sec), srcEl = $('.drum-src .src', sec), idxEl = $('.drum-i', sec);
     var R = 0, active = -1, step = 15 * Math.PI / 180;
     var measure = function () { R = words[0].offsetHeight / Math.sin(step); };
+
+    /* 计数：像翻页码一样滚——往下滚，旧数字向上翻走，新数字从下面翻上来并回弹；往回滚则反过来 */
+    idxEl.innerHTML = '';
+    var rollIdx = function (txt, dir) {
+      var old = idxEl.lastElementChild, nu = document.createElement('span');
+      nu.className = 'di'; nu.textContent = txt; idxEl.appendChild(nu);
+      if (!old) return;
+      gsap.fromTo(nu, { yPercent: dir * 105, rotationX: dir * -70, opacity: 0 },
+        { yPercent: 0, rotationX: 0, opacity: 1, duration: 0.8, ease: 'back.out(1.8)' });
+      gsap.to(old, { yPercent: -dir * 105, rotationX: dir * 70, opacity: 0, duration: 0.45, ease: 'power2.in', onComplete: function () { old.remove(); } });
+    };
+    /* 实物图：渗出式切换 */
+    var masks = steps.map(function (s, i) { return $('#dm' + i + ' circle', sample); });
+    var swapSample = function (i, prev, dir) {
+      var g = states[i], img = $('image', g);
+      gsap.killTweensOf([masks[i], g, img]);
+      gsap.set(g, { opacity: 1, y: 0, scale: 1, svgOrigin: '200 150' });
+      sample.appendChild(g);                                              /* 新图放到最上层 */
+      if (prev < 0) { masks[i].setAttribute('r', 560); return; }
+      var o = dir > 0 ? [70, 250] : [330, 50];                            /* 往下滚从左下角渗出，往回滚从右上角 */
+      masks[i].setAttribute('cx', o[0]); masks[i].setAttribute('cy', o[1]);
+      gsap.fromTo(masks[i], { attr: { r: 0 } }, { attr: { r: 560 }, duration: 1.4, ease: 'power1.out' });
+      gsap.fromTo(img, { scale: 1.1, rotation: dir * -4, svgOrigin: '200 150' }, { scale: 1, rotation: 0, duration: 1.3, ease: 'elastic.out(1, 0.7)' });
+      var og = states[prev];
+      gsap.to(og, { y: 10, scale: 0.95, svgOrigin: '200 150', opacity: 0, duration: 0.6, delay: 0.3, ease: 'power2.in', onComplete: function () { masks[prev].setAttribute('r', 0); } });
+    };
     var setActive = function (i) {
       if (i === active) return;
+      var prev = active, dir = i > prev ? 1 : -1;
       active = i; var s = steps[i];
-      idxEl.textContent = LY.pad(i + 1);
+      rollIdx(LY.pad(i + 1), dir);
+      swapSample(i, prev, dir);
       line.textContent = s.line;
       gsap.fromTo(line, { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: 'fu', overwrite: true });
       LY.roll(chip, stateText(s));
@@ -410,17 +503,24 @@
         var d = i - n, a = LY.clamp(d * step, -1.5, 1.5), c = Math.cos(a);
         gsap.set(w, { y: R * Math.sin(a), scaleY: c, scaleX: 0.94 + 0.06 * c, opacity: LY.clamp(1 - Math.abs(d) * 0.6, 0, 1) });
       });
-      states.forEach(function (g, i) { g.style.opacity = LY.clamp(1 - Math.abs(n - i), 0, 1); });
       setActive(LY.clamp(Math.round(n), 0, steps.length - 1));
     };
     measure();
+    /* 滚得快时，实物图跟着轻轻一歪、一沉，停下来再摆正 */
+    var sampleBox = $('.drum-sample', sec);
+    var tiltR = gsap.quickTo(sampleBox, 'rotation', { duration: 0.7, ease: 'power3' }), tiltY = gsap.quickTo(sampleBox, 'y', { duration: 0.7, ease: 'power3' });
+    var settle = gsap.delayedCall(0.18, function () { tiltR(0); tiltY(0); }).pause();
     var proxy = { n: 0 };
     gsap.to(proxy, {
       n: steps.length - 1, ease: 'none', onUpdate: function () { render(proxy.n); },
       scrollTrigger: {
         trigger: sec, start: 'top top', end: function () { return '+=' + Math.round(innerHeight * 2.7); },
         pin: true, scrub: 0.6, invalidateOnRefresh: true,
-        onRefresh: function () { measure(); render(proxy.n); }
+        onRefresh: function () { measure(); render(proxy.n); },
+        onUpdate: function (self) {
+          var v = LY.clamp(self.getVelocity() / 600, -1, 1);
+          tiltR(v * -5); tiltY(v * 14); settle.restart(true);
+        }
       }
     });
     render(0);
